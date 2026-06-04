@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#121a17">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Training Ledger">
+    <title>Training Ledger</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark">TL</span>
+          <div>
+            <h1>Training Ledger</h1>
+            <p>本日のセット入力</p>
+          </div>
+        </div>
+
+        <nav class="tabs" aria-label="画面切り替え">
+          <button class="tab is-active" data-view="today" type="button">本日入力</button>
+          <button class="tab" data-view="history" type="button">履歴</button>
+          <button class="tab" data-view="summary" type="button">集計</button>
+          <button class="tab" data-view="settings" type="button">設定</button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <button id="syncPending" class="ghost-button" type="button">未送信を再送信</button>
+          <button id="exportCsv" class="ghost-button" type="button">CSV出力</button>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow" id="todayLabel"></p>
+            <h2 id="viewTitle">本日入力</h2>
+          </div>
+          <div class="quick-stats" aria-label="本日の合計">
+            <div>
+              <span id="todayExerciseCount">0</span>
+              <small>種目</small>
+            </div>
+            <div>
+              <span id="todaySetCount">0</span>
+              <small>セット</small>
+            </div>
+            <div>
+              <span id="todayRepCount">0</span>
+              <small>レップ</small>
+            </div>
+            <div>
+              <span id="todayVolume">0</span>
+              <small>ボリューム</small>
+            </div>
+          </div>
+        </header>
+
+        <section class="view is-active" id="todayView">
+          <section class="panel input-toolbar">
+            <div class="form-grid">
+              <label>
+                日付
+                <input id="sessionDate" type="date" required>
+              </label>
+              <label>
+                セッション
+                <select id="sessionTemplate"></select>
+              </label>
+              <label>
+                体調
+                <select id="condition">
+                  <option>普通</option>
+                  <option>良い</option>
+                  <option>重い</option>
+                  <option>痛みあり</option>
+                </select>
+              </label>
+              <label class="wide-field">
+                全体メモ
+                <input id="sessionNote" type="text" placeholder="例: 右肩に違和感 / よく眠れた">
+              </label>
+            </div>
+          </section>
+
+          <section class="timer-panel">
+            <div class="timer-readout">
+              <span>リカバリー</span>
+              <strong id="timerDisplay">03:00</strong>
+            </div>
+            <label>
+              秒数
+              <input id="timerSeconds" type="number" min="10" step="5" value="180">
+            </label>
+            <button class="primary-button" id="startTimer" type="button">Start</button>
+            <button class="ghost-button" id="pauseTimer" type="button">Pause</button>
+            <button class="ghost-button" id="resetTimer" type="button">Reset</button>
+          </section>
+
+          <section id="restDayPanel" class="panel rest-panel" hidden>
+            <h3>REST DAY</h3>
+            <p>本日は休養日として保存します。</p>
+          </section>
+
+          <form id="workoutForm" class="workout-form">
+            <div id="exerciseBlocks" class="exercise-blocks"></div>
+            <div class="form-actions">
+              <button class="primary-button" type="submit">保存して追加入力</button>
+              <button class="ghost-button" id="addExercise" type="button">種目追加</button>
+              <span class="sync-status" id="syncStatus">未送信 0件</span>
+            </div>
+          </form>
+        </section>
+
+        <section class="view" id="historyView">
+          <div class="panel">
+            <div class="panel-heading">
+              <h3>履歴</h3>
+              <div class="history-controls">
+                <input id="historySearch" type="search" placeholder="種目・備考で検索">
+                <select id="historyRange" aria-label="期間">
+                  <option value="all">全期間</option>
+                  <option value="30">直近30日</option>
+                  <option value="90">直近90日</option>
+                </select>
+              </div>
+            </div>
+            <div class="history-list" id="historyList"></div>
+          </div>
+        </section>
+
+        <section class="view" id="summaryView">
+          <div class="metrics-grid">
+            <article class="metric">
+              <span>総セッション</span>
+              <strong id="totalSessions">0</strong>
+            </article>
+            <article class="metric">
+              <span>総セット数</span>
+              <strong id="totalSets">0</strong>
+            </article>
+            <article class="metric">
+              <span>総ボリューム</span>
+              <strong id="totalVolume">0</strong>
+            </article>
+            <article class="metric">
+              <span>平均RIR</span>
+              <strong id="avgRir">-</strong>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <section class="panel chart-panel">
+              <div class="panel-heading">
+                <h3>週別ボリューム</h3>
+                <select id="chartMetric" aria-label="チャート指標">
+                  <option value="volume">ボリューム</option>
+                  <option value="sets">セット数</option>
+                </select>
+              </div>
+              <canvas id="weeklyChart" height="230"></canvas>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading">
+                <h3>種目別ボリューム</h3>
+                <select id="summaryExercise" aria-label="種目フィルター">
+                  <option value="all">全種目</option>
+                </select>
+              </div>
+              <div class="summary-list" id="exerciseSummary"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="settingsView">
+          <div class="settings-grid">
+            <section class="panel">
+              <h3>Google Sheets保存</h3>
+              <p class="panel-note">Apps ScriptのWebアプリURLを入れると、保存時にシートへ自動送信します。</p>
+              <label>
+                Apps Script URL
+                <input id="appsScriptUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+              </label>
+              <div class="settings-actions">
+                <button class="primary-button" id="saveSettings" type="button">設定を保存</button>
+                <button class="ghost-button" id="testSheetSync" type="button">接続テスト</button>
+              </div>
+            </section>
+
+            <section class="panel">
+              <h3>未送信一覧</h3>
+              <p class="panel-note">通信に失敗した記録を確認して、まとめて再送できます。</p>
+              <div class="pending-list" id="pendingList"></div>
+            </section>
+
+            <section class="panel template-manager">
+              <h3>テンプレート確認・編集</h3>
+              <p class="panel-note">種目、部位、セット数、各セットの目標レップ、休憩、固定メモを編集できます。</p>
+              <div class="template-editor">
+                <label>
+                  テンプレート
+                  <select id="templateEditorSelect"></select>
+                </label>
+                <div class="template-edit-list" id="templateEditList"></div>
+                <div class="settings-actions">
+                  <button class="ghost-button" id="addTemplateExercise" type="button">種目追加</button>
+                  <button class="ghost-button" id="resetTemplateEdit" type="button">元に戻す</button>
+                  <button class="primary-button" id="saveTemplateEdit" type="button">テンプレを保存</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <h3>テンプレート一覧</h3>
+              <div class="exercise-list" id="templateList"></div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <template id="exerciseBlockTemplate">
+      <article class="exercise-block">
+        <div class="exercise-header">
+          <div>
+            <label>
+              種目
+              <select class="exercise-select"></select>
+            </label>
+            <div class="exercise-meta-line"></div>
+          </div>
+          <div class="exercise-actions">
+            <button class="ghost-button compact add-set" type="button">セット追加</button>
+            <button class="icon-button remove-exercise" type="button" aria-label="種目削除">×</button>
+          </div>
+        </div>
+        <div class="set-list"></div>
+      </article>
+    </template>
+
+    <template id="setRowTemplate">
+      <div class="set-row">
+        <div class="set-number"></div>
+        <div class="previous-record">
+          <span>前回</span>
+          <strong class="previous-record-text">記録なし</strong>
+          <em class="previous-diff"></em>
+        </div>
+        <div class="next-suggestion"></div>
+        <label class="field-with-stepper">
+          重量 kg
+          <input class="set-weight" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0">
+          <span class="mini-actions">
+            <button class="mini-button" data-field="weight" data-delta="-2.5" type="button">-2.5</button>
+            <button class="mini-button" data-field="weight" data-delta="2.5" type="button">+2.5</button>
+          </span>
+        </label>
+        <label class="field-with-stepper">
+          回数
+          <input class="set-reps" type="number" inputmode="numeric" min="0" step="1" placeholder="8">
+          <span class="mini-actions">
+            <button class="mini-button" data-field="reps" data-delta="-1" type="button">-1</button>
+            <button class="mini-button" data-field="reps" data-delta="1" type="button">+1</button>
+          </span>
+        </label>
+        <label>
+          RIR
+          <input class="set-rir" type="number" inputmode="decimal" min="0" max="10" step="0.5" placeholder="2">
+        </label>
+        <label>
+          備考
+          <input class="set-note" type="text" placeholder="フォーム、痛み、補助など">
+        </label>
+        <div class="set-actions">
+          <button class="done-button finish-set" type="button">完了</button>
+          <button class="icon-button remove-set" type="button" aria-label="セット削除">×</button>
+        </div>
+      </div>
+    </template>
+
+    <script src="./seed-records.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
