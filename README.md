@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/28592555/README.md)
 # Training Ledger
 
 筋トレのセット記録用の軽量Webアプリです。最初の画面は本日の入力です。
